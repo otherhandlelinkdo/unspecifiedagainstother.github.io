@@ -36,7 +36,7 @@
 </head>
 <body>
 
-<h1>StealthLedger's blank-proof login bypass (SL-2026-001)</h1>
+<h1>StealthLedger's blank-proof login bypass to account takeover (SL-2026-001)</h1>
 
 <p><strong>TL;DR:</strong> StealthLedger published a critical, now-patched login flaw. <code>POST /api/auth/login</code> accepted an all-zero 32-byte <code>proof</code> for accounts with only one saved login proof, because a missing second verifier fell back to a zero-filled buffer instead of refusing the login. That issued a valid session for any account whose username or 12-digit account number was known. The vault encryption was <strong>not</strong> broken: vaults are AES-256-GCM encrypted on the device, and StealthLedger never has the passphrase, passkey or recovery phrase. I reproduced the zero-proof login, the session cookie, and single-factor account changes on my own account.</p>
 
@@ -157,9 +157,6 @@ print(r.status_code, r.json())
 <ul>
   <li><span class="tag confirmed">Confirmed</span> A missing or blank proof is now always refused.</li>
   <li><span class="tag confirmed">Confirmed</span> Signed everyone out, so any login obtained this way stopped working.</li>
-  <li><span class="tag confirmed">Confirmed</span> Removed older copies of the site that still had the fault.</li>
-  <li><span class="tag confirmed">Confirmed</span> Added automatic tests for this attack that run before each release.</li>
-  <li><span class="tag confirmed">Confirmed</span> Security changes now ask the user to confirm it's them, so a copied login can't take over an account.</li>
 </ul>
 
 <h2>Were accounts affected?</h2>
